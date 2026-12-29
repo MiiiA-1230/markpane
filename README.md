@@ -6,6 +6,16 @@ MarkPane 基于纯原生 **Node.js**（无 `node_modules`、无需 `npm install`
 
 ---
 
+## 界面预览
+
+### 浅色模式 · 三栏工作台与 Mermaid 架构图渲染
+![MarkPane 浅色模式三栏工作台与 Mermaid 架构图渲染](docs/assets/screenshot-light.png)
+
+### 深色模式 · KaTeX 数学公式、交互式待办与目录大纲
+![MarkPane 深色模式与目录大纲、KaTeX 公式、代码高亮](docs/assets/screenshot-dark.png)
+
+---
+
 ## 核心特性
 
 ### 1. 三栏工作台与文件管理
@@ -144,6 +154,7 @@ markpane/
     ├── README.md              # 内置使用指南与功能演示文档
     ├── PROJECT_ARCHITECTURE.md # 完整架构说明、15 个后端 API 清单与避坑备忘
     ├── HANDOFF_PROMPT.md      # 维护交接提示词模板
+    ├── assets/                # 界面预览截图
     ├── guides/                # Markdown 语法速查手册
     └── notes/                 # 示例笔记与待办清单
 ```
