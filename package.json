@@ -1,0 +1,14 @@
+{
+  "name": "markpane",
+  "version": "2.2.0",
+  "description": "零依赖、100% 离线可用的轻量三栏本地 Markdown 文件管理、编辑与实时预览服务",
+  "main": "server.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MiiiA-1230/markpane.git"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarkPane · 本地 Markdown 预览服务</title>
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部应用栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" title="MarkPane 本地 Markdown 工作台">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+            <line x1="9" y1="4" x2="9" y2="20"></line>
+            <line x1="15" y1="4" x2="15" y2="20"></line>
+          </svg>
+          <span class="brand-name">MarkPane</span>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <!-- 当前文件面包屑 -->
+        <div class="file-breadcrumb" id="file-breadcrumb">
+          <span class="breadcrumb-text" id="current-file-label">未选择文件</span>
+          <span class="readonly-badge hidden" id="readonly-badge" title="该文件带有只读属性，点击保存时可一键取消只读">只读</span>
+          <span class="dirty-dot hidden" id="dirty-indicator" title="有未保存的更改"></span>
+          <span class="save-badge" id="save-status">已就绪</span>
+        </div>
+      </div>
+
+      <!-- 中间：三栏切换控制 -->
+      <div class="topbar-center">
+        <div class="segmented-group" role="group" aria-label="面板切换">
+          <button class="seg-btn active" id="toggle-sidebar-btn" data-pane="sidebar" title="展开/折叠左侧文件列表 (Ctrl+1)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="9" y1="4" x2="9" y2="20"></line>
+            </svg>
+            <span>文件</span>
+          </button>
+          <button class="seg-btn active" id="toggle-editor-btn" data-pane="editor" title="展开/折叠中间编辑器 (Ctrl+2)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+            <span>编辑</span>
+          </button>
+          <button class="seg-btn active" id="toggle-preview-btn" data-pane="preview" title="展开/折叠右侧预览 (Ctrl+3)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span>预览</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 右侧：常用工具 -->
+      <div class="topbar-right">
+        <button class="icon-text-btn" id="history-btn" title="查看当前文档的本地保存历史并支持一键恢复">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          <span>历史</span>
+        </button>
+
+        <button class="icon-text-btn active" id="sync-scroll-btn" title="开启/关闭编辑与预览同步滚动">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M7 15l5 5 5-5"></path>
+            <path d="M7 9l5-5 5 5"></path>
+          </svg>
+          <span>同步滚动</span>
+        </button>
+
+        <button class="icon-text-btn active" id="autosave-btn" title="开启/关闭自动保存（停止输入 1.5 秒后自动写入磁盘）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          <span>自动保存</span>
+        </button>
+
+        <button class="icon-text-btn" id="export-html-btn" title="导出当前文档为独立 HTML 文件">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>导出 HTML</span>
+        </button>
+
+        <div class="font-scale-group" title="调整编辑与预览字号">
+          <button class="icon-btn font-step-btn" id="font-dec-btn" title="缩小字号">A-</button>
+          <button class="icon-btn font-step-btn" id="font-inc-btn" title="放大字号">A+</button>
+        </div>
+
+        <button class="icon-btn" id="theme-toggle-btn" title="切换浅色 / 深色主题">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path><path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path><path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 多文件快捷标签栏 -->
+    <div class="tabs-bar hidden" id="tabs-bar" role="tablist"></div>
+
+    <!-- 外部更新提示条 -->
+    <div class="external-banner hidden" id="external-banner">
+      <span>当前文件在外部被修改，你有尚未保存的本地内容。</span>
+      <div class="external-banner-actions">
+        <button class="btn-small btn-primary" id="reload-external-btn">加载外部版本</button>
+        <button class="btn-small" id="dismiss-external-btn">保留当前编辑</button>
+      </div>
+    </div>
+
+    <!-- 拖入文件提示条 -->
+    <div class="dropped-banner hidden" id="dropped-banner">
+      <span id="dropped-banner-text">已拖入打开本地文件</span>
+      <div class="external-banner-actions">
+        <button class="btn-small btn-primary" id="import-dropped-btn">导入到工作目录</button>
+        <button class="btn-small" id="dismiss-dropped-btn">隐藏提示</button>
+      </div>
+    </div>
+
+    <!-- 主体三栏容器 -->
+    <main class="workspace" id="workspace">
+      <!-- 栏 1：左侧文件列表 -->
+      <aside class="pane sidebar-pane" id="sidebar-pane">
+        <div class="sidebar-root-box">
+          <div class="root-path-info" id="root-dir-display" title="当前工作目录">加载中...</div>
+          <button class="btn-chip" id="switch-dir-btn" title="切换到本机其他 Markdown 文件夹">切换目录</button>
+        </div>
+
+        <div class="sidebar-controls">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="file-search-input" placeholder="筛选 .md 文件..." autocomplete="off" />
+            <button class="search-clear hidden" id="file-search-clear" title="清除筛选">×</button>
+          </div>
+          <div class="search-mode-tabs">
+            <button class="search-mode-btn active" id="search-mode-name" type="button">按文件名</button>
+            <button class="search-mode-btn" id="search-mode-content" type="button">全文内容检索</button>
+          </div>
+          <div class="sidebar-action-row">
+            <button class="mini-btn" id="new-file-btn" title="新建 Markdown 文件">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <line x1="9" y1="15" x2="15" y2="15"></line>
+              </svg>
+              <span>新建文件</span>
+            </button>
+            <button class="mini-btn" id="new-folder-btn" title="新建子目录">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                <line x1="12" y1="11" x2="12" y2="17"></line>
+                <line x1="9" y1="14" x2="15" y2="14"></line>
+              </svg>
+              <span>新建目录</span>
+            </button>
+            <button class="mini-btn icon-only" id="refresh-tree-btn" title="刷新目录树">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="file-tree" id="file-tree" role="tree"></div>
+
+        <div class="sidebar-footer">
+          <span class="sse-status" id="sse-status" title="实时文件监听状态">
+            <span class="status-dot"></span>
+            <span id="sse-status-text">监听中</span>
+          </span>
+          <span id="file-count-label">0 个文件</span>
+        </div>
+      </aside>
+
+      <!-- 分隔线 1 -->
+      <div class="resizer" id="resizer-left" data-resize="sidebar" title="拖动调整文件树宽度"></div>
+
+      <!-- 栏 2：中间源码编辑区 -->
+      <section class="pane editor-pane" id="editor-pane">
+        <div class="pane-toolbar">
+          <div class="toolbar-group">
+            <button class="tool-btn" data-md="h2" title="二级标题">H2</button>
+            <button class="tool-btn" data-md="bold" title="加粗 (Ctrl+B)"><strong>B</strong></button>
+            <button class="tool-btn" data-md="italic" title="斜体 (Ctrl+I)"><em>I</em></button>
+            <button class="tool-btn" data-md="strike" title="删除线"><s>S</s></button>
+            <span class="toolbar-sep"></span>
+            <button class="tool-btn" data-md="code" title="行内代码">&lt;/&gt;</button>
+            <button class="tool-btn" data-md="codeblock" title="代码块">```</button>
+            <button class="tool-btn" data-md="quote" title="引用块">”</button>
+            <button class="tool-btn tool-btn-callout" id="callout-menu-btn" type="button" title="插入彩色提示块（NOTE / TIP / IMPORTANT / WARNING / CAUTION）">提示块 ▾</button>
+            <button class="tool-btn" data-md="link" title="插入链接">链</button>
+            <span class="toolbar-sep"></span>
+            <button class="tool-btn" data-md="list" title="无序列表">•</button>
+            <button class="tool-btn" data-md="task" title="待办清单">☑</button>
+            <button class="tool-btn" data-md="table" title="插入表格">表</button>
+            <span class="toolbar-sep"></span>
+            <button class="tool-btn" data-md="mermaid" title="插入 Mermaid 架构/流程图">图</button>
+            <button class="tool-btn" data-md="math" title="插入 LaTeX 数学公式">Σ</button>
+            <button class="tool-btn" data-md="details" title="插入可折叠详情块 (<details>)">折叠</button>
+            <button class="tool-btn" id="insert-image-btn" type="button" title="插入本地图片（也支持直接在编辑区 Ctrl+V 粘贴截图）">插图</button>
+            <span class="toolbar-sep"></span>
+            <button class="tool-btn" id="editor-replace-toggle-btn" type="button" title="在源码中查找与替换 (Ctrl+H)">替换</button>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn-save" id="save-btn" title="保存当前文件 (Ctrl+S)">保存</button>
+          </div>
+        </div>
+
+        <!-- 源码查找与替换栏 -->
+        <div class="replace-bar hidden" id="editor-replace-bar">
+          <input type="text" id="replace-find-input" placeholder="查找源码..." autocomplete="off" />
+          <input type="text" id="replace-with-input" placeholder="替换为..." autocomplete="off" />
+          <span class="replace-count" id="replace-match-count">0 处</span>
+          <button class="replace-btn" id="replace-next-btn" type="button" title="查找下一个">下个</button>
+          <button class="replace-btn" id="replace-one-btn" type="button" title="替换当前匹配">替换</button>
+          <button class="replace-btn btn-accent-soft" id="replace-all-btn" type="button" title="全部替换">全部替换</button>
+          <button class="doc-search-nav" id="replace-close-btn" type="button" title="关闭 (Esc)">×</button>
+        </div>
+
+        <div class="editor-wrapper">
+          <div class="editor-backdrop" id="editor-backdrop" aria-hidden="true">
+            <div class="editor-highlights" id="editor-highlights"></div>
+          </div>
+          <textarea
+            id="md-editor"
+            class="md-editor"
+            placeholder="从左侧选择一个 .md 文件，或点击“新建文件”开始写作..."
+            spellcheck="false"
+          ></textarea>
+        </div>
+
+        <div class="pane-footer">
+          <div class="footer-left">
+            <span id="cursor-pos">行 1, 列 1</span>
+            <span class="footer-dot">·</span>
+            <span id="word-stats">0 字 / 0 行</span>
+          </div>
+          <div class="footer-right">
+            <button class="sync-locate-badge hidden" id="sync-locate-badge" type="button" title="点击聚焦到编辑区高亮位置并直接修改"></button>
+            <span>Markdown (UTF-8)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 分隔线 2 -->
+      <div class="resizer" id="resizer-right" data-resize="split" title="拖动调整编辑区与预览区比例"></div>
+
+      <!-- 栏 3：右侧实时预览区 -->
+      <section class="pane preview-pane" id="preview-pane">
+        <div class="pane-toolbar preview-toolbar">
+          <div class="preview-toolbar-title">
+            <span>实时预览</span>
+          </div>
+          <div class="toolbar-right">
+            <button class="tool-pill" id="doc-search-toggle-btn" title="在预览文档内搜索关键词 (Ctrl+Shift+F)">查找</button>
+            <button class="tool-pill" id="copy-rich-btn" title="复制带排版的富文本，可直接粘贴到 Word / 飞书 / 钉钉">复制富文本</button>
+            <button class="tool-pill" id="toc-toggle-btn" title="展开/收起文档目录大纲">目录大纲</button>
+            <button class="tool-pill" id="wide-mode-btn" title="切换阅读宽度（标准 / 宽屏）">标准宽度</button>
+            <button class="tool-pill" id="print-btn" title="打印或另存为 PDF">打印 / PDF</button>
+          </div>
+        </div>
+
+        <!-- 文档内查找栏 -->
+        <div class="doc-search-bar hidden" id="doc-search-bar">
+          <input type="text" id="doc-search-input" placeholder="在当前文档预览中查找..." autocomplete="off" />
+          <span class="doc-search-count" id="doc-search-count">0 / 0</span>
+          <button class="doc-search-nav" id="doc-search-prev" title="上一个 (Shift+Enter)">↑</button>
+          <button class="doc-search-nav" id="doc-search-next" title="下一个 (Enter)">↓</button>
+          <button class="doc-search-nav" id="doc-search-close" title="关闭查找 (Esc)">×</button>
+        </div>
+
+        <div class="preview-body-wrap">
+          <div class="preview-scroll" id="preview-scroll">
+            <article class="markdown-body" id="preview-content"></article>
+          </div>
+          <!-- 可折叠大纲抽屉 -->
+          <aside class="toc-drawer hidden" id="toc-drawer">
+            <div class="toc-header">
+              <span>文档目录</span>
+              <button class="toc-close" id="toc-close-btn" title="收起目录">×</button>
+            </div>
+            <nav class="toc-list" id="toc-list"></nav>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 通用弹窗 -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title">提示</h3>
+        <button class="modal-close" id="modal-close-btn">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc hidden" id="modal-desc"></p>
+        <input type="text" class="modal-input hidden" id="modal-input" autocomplete="off" />
+        <div class="recent-dirs-wrap hidden" id="modal-recent-dirs"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="modal-cancel-btn">取消</button>
+        <button class="btn-primary" id="modal-confirm-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拖放文件浮层 -->
+  <div class="drop-overlay hidden" id="drop-overlay" aria-hidden="true">
+    <div class="drop-card">
+      <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <path d="M12 18v-6"></path>
+        <path d="m9 15 3-3 3 3"></path>
+      </svg>
+      <div class="drop-title">松开鼠标即可打开 Markdown 文件</div>
+      <div class="drop-subtitle">支持直接拖入 .md / .markdown / .txt 文件实时编辑与预览</div>
+    </div>
+  </div>
+
+  <!-- 提示块类型选择浮层 -->
+  <div class="callout-menu hidden" id="callout-menu" role="menu">
+    <button class="callout-menu-item" type="button" data-callout="NOTE">
+      <span class="callout-dot dot-note"></span>
+      <span class="callout-menu-info">
+        <strong>提示 (NOTE)</strong>
+        <small>补充背景说明或参考信息</small>
+      </span>
+    </button>
+    <button class="callout-menu-item" type="button" data-callout="TIP">
+      <span class="callout-dot dot-tip"></span>
+      <span class="callout-menu-info">
+        <strong>技巧 (TIP)</strong>
+        <small>实用技巧、效率建议或最佳实践</small>
+      </span>
+    </button>
+    <button class="callout-menu-item" type="button" data-callout="IMPORTANT">
+      <span class="callout-dot dot-important"></span>
+      <span class="callout-menu-info">
+        <strong>重要 (IMPORTANT)</strong>
+        <small>强调关键步骤或必须注意的事项</small>
+      </span>
+    </button>
+    <button class="callout-menu-item" type="button" data-callout="WARNING">
+      <span class="callout-dot dot-warning"></span>
+      <span class="callout-menu-info">
+        <strong>注意 (WARNING)</strong>
+        <small>提示潜在风险或兼容性问题</small>
+      </span>
+    </button>
+    <button class="callout-menu-item" type="button" data-callout="CAUTION">
+      <span class="callout-dot dot-caution"></span>
+      <span class="callout-menu-info">
+        <strong>警告 (CAUTION)</strong>
+        <small>高危操作或数据丢失风险提醒</small>
+      </span>
+    </button>
+  </div>
+
+  <!-- 图表 / 图片缩放灯箱 -->
+  <div class="lightbox-backdrop hidden" id="lightbox-backdrop" role="dialog" aria-modal="true">
+    <div class="lightbox-toolbar">
+      <span class="lightbox-title" id="lightbox-title">大图预览</span>
+      <div class="lightbox-controls">
+        <button class="lb-btn" id="lb-zoom-out" title="缩小">－</button>
+        <span class="lb-zoom-label" id="lb-zoom-label">100%</span>
+        <button class="lb-btn" id="lb-zoom-in" title="放大">＋</button>
+        <button class="lb-btn" id="lb-zoom-reset" title="重置缩放与位置">复位</button>
+        <button class="lb-btn hidden" id="lb-export-png" title="导出高清 PNG 图片">导出 PNG</button>
+        <button class="lb-btn lb-close" id="lb-close" title="关闭 (Esc)">关闭</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lightbox-stage">
+      <div class="lightbox-content" id="lightbox-content"></div>
+    </div>
+    <div class="lightbox-hint">滚轮缩放 · 按住鼠标左键拖拽平移 · 按 Esc 关闭</div>
+  </div>
+
+  <!-- 只读文件解锁确认弹窗 -->
+  <div class="modal-backdrop hidden" id="readonly-modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>当前文件为只读属性</h3>
+        <button class="modal-close" id="readonly-modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc" id="readonly-modal-desc">
+          该文件在系统中勾选了「只读（ReadOnly）」属性，无法直接覆盖保存。你可以一键取消只读并覆盖保存，或者另存为新文件。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="readonly-cancel-btn">取消</button>
+        <button class="btn-secondary" id="readonly-saveas-btn">另存为新文件</button>
+        <button class="btn-primary" id="readonly-unlock-btn">取消只读并保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史版本快照弹窗 -->
+  <div class="modal-backdrop hidden" id="history-modal-backdrop">
+    <div class="modal-card modal-history" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="history-modal-title">本地历史版本快照</h3>
+        <button class="modal-close" id="history-modal-close">×</button>
+      </div>
+      <div class="history-modal-body">
+        <div class="history-list" id="history-list"></div>
+        <div class="history-preview-wrap">
+          <pre class="history-preview-code" id="history-preview-code">点击左侧任意历史快照查看内容...</pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="history-tip">每次保存前自动留存最近 15 份快照（存于服务本地，不污染你的工作目录）</span>
+        <button class="btn-secondary" id="history-close-footer-btn">关闭</button>
+        <button class="btn-primary" id="history-restore-btn" disabled>恢复到此版本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐藏的本地图片选择控件 -->
+  <input type="file" id="image-file-input" accept="image/*" class="hidden" />
+
+  <!-- Toast 轻提示 -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/vendor/mermaid.min.js"></script>
+  <script src="/markdown.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

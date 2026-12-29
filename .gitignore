@@ -1,0 +1,20 @@
+# MarkPane 本地保存历史快照（不纳入版本控制）
+.history/
+
+# 依赖与构建产物（本项目默认零依赖）
+node_modules/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+tmp/
+temp/
+
+# 操作系统与编辑器文件
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
